@@ -320,3 +320,151 @@ def analisar_participacao(
             status_code=503,
             detail="Erro ao realizar a análise da participação eleitoral."
         )
+
+@router.get("/analises/resumo")
+def resumo_estatistico(
+    ano: int | None = None,
+    turno: int | None = Query(default=None, ge=1, le=2)
+):
+    db = get_db()
+
+    # Filtros iniciais
+    filtro = {}
+
+    if ano is not None:
+        filtro["ano"] = ano
+
+    if turno is not None:
+        filtro["turno"] = turno
+
+    # Pipeline de agregação
+    pipeline = [
+        {
+            "$match": filtro
+        },
+        {
+            "$addFields": {
+                "taxa_comparecimento_municipal": {
+                    "$cond": [
+                        {"$gt": ["$eleitores_aptos", 0]},
+                        {
+                            "$multiply": [
+                                {
+                                    "$divide": [
+                                        "$comparecimento",
+                                        "$eleitores_aptos"
+                                    ]
+                                },
+                                100
+                            ]
+                        },
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "$group": {
+                "_id": {
+                    "ano": "$ano",
+                    "turno": "$turno"
+                },
+                "total_municipios": {"$sum": 1},
+                "total_eleitores_aptos": {
+                    "$sum": "$eleitores_aptos"
+                },
+                "total_comparecimento": {
+                    "$sum": "$comparecimento"
+                },
+                "total_abstencao": {
+                    "$sum": "$abstencao"
+                },
+                "media_eleitores_aptos": {
+                    "$avg": "$eleitores_aptos"
+                },
+                "media_taxa_comparecimento": {
+                    "$avg": "$taxa_comparecimento_municipal"
+                }
+            }
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "ano": "$_id.ano",
+                "turno": "$_id.turno",
+                "total_municipios": 1,
+                "total_eleitores_aptos": 1,
+                "total_comparecimento": 1,
+                "total_abstencao": 1,
+                "media_eleitores_aptos": {
+                    "$round": ["$media_eleitores_aptos", 2]
+                },
+                "media_taxa_comparecimento": {
+                    "$round": ["$media_taxa_comparecimento", 2]
+                },
+                "taxa_geral_comparecimento": {
+                    "$cond": [
+                        {"$gt": ["$total_eleitores_aptos", 0]},
+                        {
+                            "$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$divide": [
+                                                "$total_comparecimento",
+                                                "$total_eleitores_aptos"
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]
+                        },
+                        0
+                    ]
+                },
+                "taxa_geral_abstencao": {
+                    "$cond": [
+                        {"$gt": ["$total_eleitores_aptos", 0]},
+                        {
+                            "$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$divide": [
+                                                "$total_abstencao",
+                                                "$total_eleitores_aptos"
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]
+                        },
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "$sort": {
+                "ano": 1,
+                "turno": 1
+            }
+        }
+    ]
+
+    try:
+        resultado = list(
+            db["participacao_eleitoral"].aggregate(pipeline)
+        )
+
+        return resultado
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Erro ao gerar o resumo estatístico."
+        )
