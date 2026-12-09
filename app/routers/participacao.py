@@ -4,6 +4,12 @@ from pymongo.errors import PyMongoError, DuplicateKeyError
 from app.database import get_db
 from app.schemas import (ParticipacaoEleitoralCreate, ParticipacaoEleitoralRead)
 
+from datetime import date
+from typing import Literal
+
+from fastapi import Query
+from pymongo import ASCENDING, DESCENDING
+
 router = APIRouter(prefix="/participacao-eleitoral", tags=["Participação Eleitoral"])
 
 @router.post("/", response_model=ParticipacaoEleitoralRead, status_code=status.HTTP_201_CREATED)
@@ -36,11 +42,61 @@ def cadastrar_participacao(dados: ParticipacaoEleitoralCreate):
         )
 
 @router.get("/", response_model=list[ParticipacaoEleitoralRead])
-def listar_participacoes():
+def listar_participacoes(
+    codigo_ibge: str | None = None,
+    ano: int | None = None,
+    turno: int | None = Query(default=None, ge=1, le=2),
+    comparecimento_min: int | None = Query(default=None, ge=0),
+    abstencao_min: int | None = Query(default=None, ge=0),
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    ordenar_por: Literal["ano", "turno", "comparecimento", "abstencao", "eleitores_aptos"] = "ano",
+    direcao: Literal["asc", "desc"] = "asc",
+    pagina: int = Query(default=1, ge=1),
+    limite: int = Query(default=10, ge=1, le=100)
+):
     db = get_db()
 
+    filtro = {}
+
+    if codigo_ibge:
+        filtro["codigo_ibge"] = codigo_ibge
+
+    if ano is not None:
+        filtro["ano"] = ano
+
+    if turno is not None:
+        filtro["turno"] = turno
+
+    if comparecimento_min is not None:
+        filtro["comparecimento"] = {"$gte": comparecimento_min}
+
+    if abstencao_min is not None:
+        filtro["abstencao"] = {"$gte": abstencao_min}
+
+    if data_inicio and data_fim and data_inicio > data_fim:
+        raise HTTPException(
+            status_code=400,
+            detail="A data inicial não pode ser posterior à data final."
+        )
+
+    if data_inicio or data_fim:
+        intervalo = {}
+
+        if data_inicio:
+            intervalo["$gte"] = data_inicio.isoformat()
+
+        if data_fim:
+            intervalo["$lte"] = data_fim.isoformat()
+
+        filtro["data_eleicao"] = intervalo
+
+    ordem = ASCENDING if direcao == "asc" else DESCENDING
+
+    deslocamento = (pagina - 1) * limite
+
     try:
-        documentos = list(db["participacao_eleitoral"].find())
+        documentos = list(db["participacao_eleitoral"].find(filtro).sort(ordenar_por, ordem).skip(deslocamento).limit(limite))
 
         return documentos
 
