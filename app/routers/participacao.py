@@ -178,3 +178,145 @@ def excluir_participacao(participacao_id: str):
             status_code=503,
             detail="Erro ao excluir a participação eleitoral."
         )
+
+@router.get("/analises/participacao")
+def analisar_participacao(
+    ano: int | None = None,
+    turno: int | None = Query(default=None, ge=1, le=2),
+    codigo_ibge: str | None = None
+):
+    db = get_db()
+
+    # Filtros iniciais
+    filtro = {}
+
+    if ano is not None:
+        filtro["ano"] = ano
+
+    if turno is not None:
+        filtro["turno"] = turno
+
+    if codigo_ibge:
+        filtro["codigo_ibge"] = codigo_ibge
+
+    # Pipeline de agregação
+    pipeline = [
+        {
+            "$match": filtro
+        },
+        {
+            "$lookup": {
+                "from": "municipios",
+                "localField": "codigo_ibge",
+                "foreignField": "codigo_ibge",
+                "as": "dados_municipio"
+            }
+        },
+        {
+            "$unwind": "$dados_municipio"
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "codigo_ibge": 1,
+                "nome_municipio": "$dados_municipio.nome",
+                "ano": 1,
+                "turno": 1,
+                "populacao_2022": "$dados_municipio.populacao_2022",
+                "populacao_estimada_2024": "$dados_municipio.populacao_estimada_2024",
+                "eleitores_aptos": 1,
+                "comparecimento": 1,
+                "abstencao": 1,
+
+                "taxa_comparecimento": {
+                    "$cond": [
+                        {"$gt": ["$eleitores_aptos", 0]},
+                        {
+                            "$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$divide": [
+                                                "$comparecimento",
+                                                "$eleitores_aptos"
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]
+                        },
+                        0
+                    ]
+                },
+
+                "taxa_abstencao": {
+                    "$cond": [
+                        {"$gt": ["$eleitores_aptos", 0]},
+                        {
+                            "$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$divide": [
+                                                "$abstencao",
+                                                "$eleitores_aptos"
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]
+                        },
+                        0
+                    ]
+                },
+
+                "percentual_eleitores_sobre_populacao": {
+                    "$cond": [
+                        {
+                            "$gt": [
+                                "$dados_municipio.populacao_estimada_2024",
+                                0
+                            ]
+                        },
+                        {
+                            "$round": [
+                                {
+                                    "$multiply": [
+                                        {
+                                            "$divide": [
+                                                "$eleitores_aptos",
+                                                "$dados_municipio.populacao_estimada_2024"
+                                            ]
+                                        },
+                                        100
+                                    ]
+                                },
+                                2
+                            ]
+                        },
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "$sort": {
+                "nome_municipio": 1
+            }
+        }
+    ]
+
+    try:
+        resultado = list(db["participacao_eleitoral"].aggregate(pipeline))
+
+        return resultado
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Erro ao realizar a análise da participação eleitoral."
+        )
