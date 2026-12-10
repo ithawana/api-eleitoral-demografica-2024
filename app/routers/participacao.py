@@ -468,3 +468,142 @@ def resumo_estatistico(
             status_code=503,
             detail="Erro ao gerar o resumo estatístico."
         )
+
+@router.get("/analises/comparativo")
+def comparar_municipios(
+    ano: int | None = None,
+    turno: int | None = Query(default=None, ge=1, le=2),
+    indicador: Literal[
+        "taxa_comparecimento",
+        "taxa_abstencao",
+        "percentual_eleitores_sobre_populacao"
+    ] = "taxa_comparecimento",
+    direcao: Literal["asc", "desc"] = "desc",
+    limite: int = Query(default=5, ge=1, le=5)
+):
+    db = get_db()
+
+    # Filtros
+    filtro = {}
+
+    if ano is not None:
+        filtro["ano"] = ano
+
+    if turno is not None:
+        filtro["turno"] = turno
+
+    # Direção da ordenação
+    ordem = 1 if direcao == "asc" else -1
+
+    pipeline = [
+        {
+            "$match": filtro
+        },
+        {
+            "$lookup": {
+                "from": "municipios",
+                "localField": "codigo_ibge",
+                "foreignField": "codigo_ibge",
+                "as": "dados_municipio"
+            }
+        },
+        {
+            "$unwind": "$dados_municipio"
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "codigo_ibge": 1,
+                "nome_municipio": "$dados_municipio.nome",
+                "ano": 1,
+                "turno": 1,
+                "eleitores_aptos": 1,
+                "comparecimento": 1,
+                "abstencao": 1,
+                "populacao_estimada_2024": (
+                    "$dados_municipio.populacao_estimada_2024"
+                ),
+
+                "taxa_comparecimento": {
+                    "$cond": [
+                        {"$gt": ["$eleitores_aptos", 0]},
+                        {
+                            "$multiply": [
+                                {
+                                    "$divide": [
+                                        "$comparecimento",
+                                        "$eleitores_aptos"
+                                    ]
+                                },
+                                100
+                            ]
+                        },
+                        0
+                    ]
+                },
+
+                "taxa_abstencao": {
+                    "$cond": [
+                        {"$gt": ["$eleitores_aptos", 0]},
+                        {
+                            "$multiply": [
+                                {
+                                    "$divide": [
+                                        "$abstencao",
+                                        "$eleitores_aptos"
+                                    ]
+                                },
+                                100
+                            ]
+                        },
+                        0
+                    ]
+                },
+
+                "percentual_eleitores_sobre_populacao": {
+                    "$cond": [
+                        {
+                            "$gt": [
+                                "$dados_municipio.populacao_estimada_2024",
+                                0
+                            ]
+                        },
+                        {
+                            "$multiply": [
+                                {
+                                    "$divide": [
+                                        "$eleitores_aptos",
+                                        "$dados_municipio.populacao_estimada_2024"
+                                    ]
+                                },
+                                100
+                            ]
+                        },
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "$sort": {
+                indicador: ordem,
+                "codigo_ibge": 1
+            }
+        },
+        {
+            "$limit": limite
+        }
+    ]
+
+    try:
+        resultado = list(
+            db["participacao_eleitoral"].aggregate(pipeline)
+        )
+
+        return resultado
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Erro ao comparar os municípios."
+        )
