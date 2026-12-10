@@ -1,5 +1,5 @@
 from datetime import date
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class MunicipioCreate(BaseModel):
@@ -18,7 +18,7 @@ class MunicipioRead(MunicipioCreate):
 
 class CandidatoCreate(BaseModel):
     sq_candidato: str = Field(pattern=r"^\d+$")
-    codigo_ibge: str = Field(pattern=r"^\d{7}$")
+    municipio: str = Field(min_length=1)
     nome: str = Field(min_length=1)
     nome_urna: str = Field(min_length=1)
     numero: str = Field(pattern=r"^\d+$")
@@ -27,12 +27,30 @@ class CandidatoCreate(BaseModel):
     genero: str = Field(min_length=1)
     escolaridade: str = Field(min_length=1)
     raca: str = Field(min_length=1)
-    situacao: str = Field(min_length=1)
-    data_eleicao: date
 
 
 class CandidatoRead(CandidatoCreate):
     id: str = Field(alias="_id")
+    codigo_ibge: str
+    situacao: str | None = None
+    data_eleicao: date | None = None
+    municipio: str | None = None
+
+
+class CandidatoUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nome: str | None = Field(default=None, min_length=1)
+    nome_urna: str | None = Field(default=None, min_length=1)
+    numero: str | None = Field(default=None, pattern=r"^\d+$")
+    cargo: str | None = Field(default=None, min_length=1)
+    partido: str | None = Field(default=None, min_length=1)
+    genero: str | None = Field(default=None, min_length=1)
+    escolaridade: str | None = Field(default=None, min_length=1)
+    raca: str | None = Field(default=None, min_length=1)
+    situacao: str | None = Field(default=None, min_length=1)
+    data_eleicao: date | None = None
+
 
 class EleitoradoCreate(BaseModel):
     codigo_ibge: str = Field(pattern=r"^\d{7}$")
@@ -62,6 +80,8 @@ class ResultadoEleitoralCreate(BaseModel):
 
 class ResultadoEleitoralRead(ResultadoEleitoralCreate):
     id: str = Field(alias="_id")
+    municipio: str | None = None
+
 
 class ParticipacaoEleitoralCreate(BaseModel):
     codigo_ibge: str = Field(pattern=r"^\d{7}$")
@@ -72,6 +92,16 @@ class ParticipacaoEleitoralCreate(BaseModel):
     eleitores_aptos: int = Field(ge=0)
     comparecimento: int = Field(ge=0)
     abstencao: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validar_participacao(self):
+        if self.comparecimento + self.abstencao != self.eleitores_aptos:
+            raise ValueError(
+                "A soma do comparecimento e da abstenção "
+                "deve ser igual ao número de eleitores aptos."
+            )
+
+        return self
 
 
 class ParticipacaoEleitoralRead(ParticipacaoEleitoralCreate):
