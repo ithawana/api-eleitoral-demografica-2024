@@ -1,5 +1,5 @@
 from datetime import date
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class MunicipioCreate(BaseModel):
@@ -72,6 +72,16 @@ class ParticipacaoEleitoralCreate(BaseModel):
     eleitores_aptos: int = Field(ge=0)
     comparecimento: int = Field(ge=0)
     abstencao: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validar_participacao(self):
+        if self.comparecimento + self.abstencao != self.eleitores_aptos:
+            raise ValueError(
+                "A soma do comparecimento e da abstenção "
+                "deve ser igual ao número de eleitores aptos."
+            )
+
+        return self
 
 
 class ParticipacaoEleitoralRead(ParticipacaoEleitoralCreate):
