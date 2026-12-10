@@ -106,27 +106,6 @@ def listar_participacoes(
             detail="Erro ao consultar as participações eleitorais."
         )
 
-@router.get("/{participacao_id}",response_model=ParticipacaoEleitoralRead)
-def consultar_participacao(participacao_id: str):
-    db = get_db()
-
-    try:
-        documento = db["participacao_eleitoral"].find_one({"_id": participacao_id})
-
-        if documento is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Participação eleitoral não encontrada."
-            )
-
-        return documento
-
-    except PyMongoError:
-        raise HTTPException(
-            status_code=503,
-            detail="Erro ao consultar a participação eleitoral."
-        )
-
 @router.put("/{participacao_id}",response_model=ParticipacaoEleitoralRead)
 def atualizar_participacao(participacao_id: str, dados: ParticipacaoEleitoralCreate):
     db = get_db()
@@ -748,4 +727,25 @@ def gerar_relatorio(
         raise HTTPException(
             status_code=503,
             detail="Erro ao gerar o relatório eleitoral."
+        )
+    
+@router.get("/{participacao_id}",response_model=ParticipacaoEleitoralRead)
+def consultar_participacao(participacao_id: str):
+    db = get_db()
+
+    try:
+        documento = db["participacao_eleitoral"].find_one({"_id": participacao_id})
+
+        if documento is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Participação eleitoral não encontrada."
+            )
+
+        return documento
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Erro ao consultar a participação eleitoral."
         )
