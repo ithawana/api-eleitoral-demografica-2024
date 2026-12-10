@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pymongo.errors import PyMongoError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.database import get_client
-from app.routers import candidatos, resultados_eleitorais
+from app.routers import candidatos, participacao, resultados_eleitorais
 
 app = FastAPI(
     title="API Eleitoral e Demográfica 2024",
@@ -15,6 +15,7 @@ app = FastAPI(
 )
 
 app.include_router(candidatos.router)
+app.include_router(participacao.router)
 app.include_router(resultados_eleitorais.router)
 
 # Mensagens de validação do Pydantic traduzidas para português.
