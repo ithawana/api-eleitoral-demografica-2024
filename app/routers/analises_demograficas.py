@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 
+from app.busca_municipio import buscar_codigo_municipio
 from app.database import get_db
 
 
@@ -121,13 +122,13 @@ def crescimento_populacional(
 
 @router.get("/perfil-eleitorado")
 def perfil_eleitorado(
-    codigo_ibge: str | None = Query(
-        default=None, pattern=r"^\d{7}$"
-    )
+    municipio: str | None = None
 ):
     db = get_db()
 
     filtros = {"ano": 2024}
+
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     if codigo_ibge:
         filtros["codigo_ibge"] = codigo_ibge
@@ -194,13 +195,13 @@ def perfil_eleitorado(
 
 @router.get("/eleitorado-por-populacao")
 def eleitorado_por_populacao(
-    codigo_ibge: str | None = Query(
-        default=None, pattern=r"^\d{7}$"
-    )
+    municipio: str | None = None
 ):
     db = get_db()
 
     filtros = {"ano": 2024}
+
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     if codigo_ibge:
         filtros["codigo_ibge"] = codigo_ibge

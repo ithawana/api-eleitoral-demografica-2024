@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 from pymongo.errors import PyMongoError, DuplicateKeyError
 
+from app.busca_municipio import buscar_codigo_municipio
 from app.database import get_db
 from app.schemas import (ParticipacaoEleitoralCreate, ParticipacaoEleitoralRead)
 
@@ -43,7 +44,7 @@ def cadastrar_participacao(dados: ParticipacaoEleitoralCreate):
 
 @router.get("/", response_model=list[ParticipacaoEleitoralRead])
 def listar_participacoes(
-    codigo_ibge: str | None = None,
+    municipio: str | None = None,
     ano: int | None = None,
     turno: int | None = Query(default=None, ge=1, le=2),
     comparecimento_min: int | None = Query(default=None, ge=0),
@@ -58,6 +59,8 @@ def listar_participacoes(
     db = get_db()
 
     filtro = {}
+
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     if codigo_ibge:
         filtro["codigo_ibge"] = codigo_ibge
@@ -162,7 +165,7 @@ def excluir_participacao(participacao_id: str):
 def analisar_participacao(
     ano: int | None = None,
     turno: int | None = Query(default=None, ge=1, le=2),
-    codigo_ibge: str | None = None
+    municipio: str | None = None
 ):
     db = get_db()
 
@@ -174,6 +177,8 @@ def analisar_participacao(
 
     if turno is not None:
         filtro["turno"] = turno
+
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     if codigo_ibge:
         filtro["codigo_ibge"] = codigo_ibge
