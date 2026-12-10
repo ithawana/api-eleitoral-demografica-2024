@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pymongo.errors import PyMongoError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.database import get_client
-from app.routers import candidatos, participacao, resultados_eleitorais
+from app.routers import (analises_demograficas, candidatos, eleitorado, municipios, participacao, resultados_eleitorais)
 
 app = FastAPI(
     title="API Eleitoral e Demográfica 2024",
@@ -26,6 +26,9 @@ def health():
 
     return {"status": "ok", "mongodb": "conectado"}
 
+app.include_router(municipios.router)
+app.include_router(eleitorado.router)
+app.include_router(analises_demograficas.router)
 app.include_router(candidatos.router)
 app.include_router(participacao.router)
 app.include_router(resultados_eleitorais.router)
