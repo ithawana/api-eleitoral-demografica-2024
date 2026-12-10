@@ -3,9 +3,13 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pymongo.collation import Collation
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.busca_municipio import (
+    buscar_codigo_municipio,
+    codigo_do_municipio,
+    municipios_disponiveis
+)
 from app.database import get_db
 from app.schemas import (
     CandidatoCreate,
@@ -34,9 +38,6 @@ CAMPOS_MAIUSCULOS = (
 
 PADRAO_ELEITO = "^ELEITO"
 
-# Compara textos ignorando maiúsculas e acentos ("quixada" = "Quixadá").
-SEM_ACENTO = Collation(locale="pt", strength=1)
-
 
 def erro_banco(mensagem):
     logger.exception(mensagem)
@@ -52,14 +53,6 @@ def validar_sq_candidato(sq_candidato):
         raise HTTPException(
             status_code=400,
             detail="O sq_candidato deve conter apenas números"
-        )
-
-
-def validar_codigo_ibge(codigo_ibge):
-    if not codigo_ibge.isdigit() or len(codigo_ibge) != 7:
-        raise HTTPException(
-            status_code=400,
-            detail="O código IBGE deve conter exatamente 7 números"
         )
 
 
@@ -104,56 +97,6 @@ def preparar_alteracoes(dados: CandidatoUpdate):
         )
 
     return alteracoes
-
-
-def codigo_do_municipio(db, municipio):
-    municipio = municipio.strip()
-
-    # Aceita o código IBGE (só números) ou o nome da cidade.
-    if municipio.isdigit():
-        validar_codigo_ibge(municipio)
-        encontrado = db["municipios"].find_one({"_id": municipio}, {"_id": 1})
-    else:
-        encontrado = db["municipios"].find_one(
-            {"nome": municipio},
-            {"_id": 1},
-            collation=SEM_ACENTO
-        )
-
-    if encontrado is None:
-        return None
-
-    return encontrado["_id"]
-
-
-def municipios_disponiveis(db):
-    municipios = db["municipios"].find({}, {"nome": 1}).sort("nome", 1)
-
-    return ", ".join(
-        f"{municipio['nome']} ({municipio['_id']})" for municipio in municipios
-    )
-
-
-def buscar_codigo_municipio(db, municipio):
-    if not municipio:
-        return None
-
-    try:
-        codigo_ibge = codigo_do_municipio(db, municipio)
-
-        if codigo_ibge is None:
-            raise HTTPException(
-                status_code=404,
-                detail=(
-                    f"Município não encontrado: {municipio.strip()}. "
-                    f"Use um destes: {municipios_disponiveis(db)}"
-                )
-            )
-
-    except PyMongoError:
-        raise erro_banco("Erro ao consultar o município")
-
-    return codigo_ibge
 
 
 def incluir_municipio(db, documentos):

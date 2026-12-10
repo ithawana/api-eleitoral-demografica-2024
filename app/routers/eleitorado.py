@@ -2,6 +2,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
+from app.busca_municipio import buscar_codigo_municipio
 from app.database import get_db
 from app.schemas import EleitoradoRead
 
@@ -14,9 +15,7 @@ router = APIRouter(
 
 @router.get("", response_model=list[EleitoradoRead])
 def listar_eleitorado(
-    codigo_ibge: str | None = Query(
-        default=None, pattern=r"^\d{7}$"
-    ),
+    municipio: str | None = None,
     total_min: int | None = Query(default=None, ge=0),
     total_max: int | None = Query(default=None, ge=0),
     ordenar_por: Literal[
@@ -33,6 +32,8 @@ def listar_eleitorado(
 ):
     db = get_db()
     filtros = {"ano": 2024}
+
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     if codigo_ibge:
         filtros["codigo_ibge"] = codigo_ibge

@@ -1,8 +1,9 @@
 import re
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Query
 
+from app.busca_municipio import buscar_codigo_municipio
 from app.database import get_db
 from app.schemas import MunicipioRead
 
@@ -63,11 +64,10 @@ def listar_municipios(
     )
 
 
-@router.get("/{codigo_ibge}", response_model=MunicipioRead)
-def buscar_municipio(
-    codigo_ibge: str = Path(pattern=r"^\d{7}$")
-):
+@router.get("/{municipio}", response_model=MunicipioRead)
+def buscar_municipio(municipio: str):
     db = get_db()
+    codigo_ibge = buscar_codigo_municipio(db, municipio)
 
     municipio = db["municipios"].find_one({
         "_id": codigo_ibge
