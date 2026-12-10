@@ -18,7 +18,6 @@ def listar_municipios(
     nome: str | None = None,
     populacao_min: int | None = Query(default=None, ge=0),
     populacao_max: int | None = Query(default=None, ge=0),
-    densidade_min: float | None = Query(default=None, ge=0),
     ordenar_por: Literal[
         "nome",
         "populacao_2022",
@@ -53,11 +52,6 @@ def listar_municipios(
     if populacao_max is not None:
         filtros.setdefault("populacao_estimada_2024", {})
         filtros["populacao_estimada_2024"]["$lte"] = populacao_max
-
-    if densidade_min is not None:
-        filtros["densidade_demografica_2022"] = {
-            "$gte": densidade_min
-        }
 
     direcao = 1 if ordem == "asc" else -1
 

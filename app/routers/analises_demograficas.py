@@ -10,19 +10,10 @@ router = APIRouter(
 
 
 @router.get("/municipios")
-def estatisticas_municipios(
-    populacao_min: int = Query(default=0, ge=0)
-):
+def estatisticas_municipios():
     db = get_db()
 
     pipeline = [
-        {
-            "$match": {
-                "populacao_estimada_2024": {
-                    "$gte": populacao_min
-                }
-            }
-        },
         {
             "$group": {
                 "_id": None,
@@ -69,7 +60,7 @@ def estatisticas_municipios(
 
 @router.get("/crescimento-populacional")
 def crescimento_populacional(
-    limite: int = Query(default=5, ge=1, le=100)
+    limite: int = Query(default=5, ge=1, le=5)
 ):
     db = get_db()
 
@@ -130,14 +121,13 @@ def crescimento_populacional(
 
 @router.get("/perfil-eleitorado")
 def perfil_eleitorado(
-    ano: int = 2024,
     codigo_ibge: str | None = Query(
         default=None, pattern=r"^\d{7}$"
     )
 ):
     db = get_db()
 
-    filtros = {"ano": ano}
+    filtros = {"ano": 2024}
 
     if codigo_ibge:
         filtros["codigo_ibge"] = codigo_ibge
