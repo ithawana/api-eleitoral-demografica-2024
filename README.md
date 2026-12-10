@@ -2,6 +2,8 @@
 
 API RESTful para armazenamento, consulta e análise de dados eleitorais e demográficos de municípios do Ceará. O projeto cruza dados abertos do **TSE** (eleições municipais de 2024) com indicadores do **IBGE** e foi desenvolvido com **FastAPI**, **MongoDB** e **PyMongo** para o Projeto 3 da disciplina de Persistência.
 
+Link da apresentação do projeto: https://drive.google.com/file/d/19z4-fbeW-b5h8xZcZ81eWKMlKQrEBDyl/view?usp=sharing
+
 ## Sumário
 
 - [Escopo](#escopo)
