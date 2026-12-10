@@ -14,14 +14,6 @@ app = FastAPI(
     docs_url=None
 )
 
-@app.get("/", tags=["Sistema"])
-def inicio():
-    return {
-        "mensagem": "API Eleitoral e Demográfica 2024",
-        "documentacao": "/docs"
-    }
-
-
 @app.get("/health", tags=["Sistema"])
 def health():
     try:
