@@ -14,6 +14,26 @@ app = FastAPI(
     docs_url=None
 )
 
+@app.get("/", tags=["Sistema"])
+def inicio():
+    return {
+        "mensagem": "API Eleitoral e Demográfica 2024",
+        "documentacao": "/docs"
+    }
+
+
+@app.get("/health", tags=["Sistema"])
+def health():
+    try:
+        get_client().admin.command("ping")
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="MongoDB indisponível"
+        )
+
+    return {"status": "ok", "mongodb": "conectado"}
+
 app.include_router(candidatos.router)
 app.include_router(participacao.router)
 app.include_router(resultados_eleitorais.router)
@@ -104,24 +124,3 @@ def documentacao():
     html = pagina.body.decode().replace("</head>", f"{estilo}</head>")
 
     return HTMLResponse(html)
-
-
-@app.get("/", tags=["Sistema"])
-def inicio():
-    return {
-        "mensagem": "API Eleitoral e Demográfica 2024",
-        "documentacao": "/docs"
-    }
-
-
-@app.get("/health", tags=["Sistema"])
-def health():
-    try:
-        get_client().admin.command("ping")
-    except PyMongoError:
-        raise HTTPException(
-            status_code=503,
-            detail="MongoDB indisponível"
-        )
-
-    return {"status": "ok", "mongodb": "conectado"}
